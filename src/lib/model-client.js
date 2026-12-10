@@ -36,11 +36,11 @@ function readModelConfig(env = process.env) {
             baseUrl: baseUrl(required('EMBEDDING_BASE_URL'), 'EMBEDDING_BASE_URL'),
             model: required('EMBEDDING_MODEL'), revision: required('EMBEDDING_REVISION'), apiKey: env.EMBEDDING_API_KEY || '',
             dimensions: positiveInteger(required('EMBEDDING_DIMENSIONS'), 'EMBEDDING_DIMENSIONS'),
-            documentPrefix: env.EMBEDDING_DOCUMENT_PREFIX || '', queryPrefix: env.EMBEDDING_QUERY_PREFIX || ''
+            documentPrefix: env.EMBEDDING_DOCUMENT_PREFIX || ''
         },
         timeoutMs: positiveInteger(env.MODEL_TIMEOUT_SECONDS || 180, 'MODEL_TIMEOUT_SECONDS') * 1000,
         inputTokens: positiveInteger(env.MODEL_INPUT_TOKENS || 8192, 'MODEL_INPUT_TOKENS'),
-        outputTokens: positiveInteger(env.MODEL_OUTPUT_TOKENS || 768, 'MODEL_OUTPUT_TOKENS')
+        outputTokens: positiveInteger(env.MODEL_OUTPUT_TOKENS || 2048, 'MODEL_OUTPUT_TOKENS')
     };
     if (!['max_tokens', 'max_completion_tokens'].includes(settings.llm.tokenLimitField)) throw new Error('Invalid LLM_TOKEN_LIMIT_FIELD.');
     if (settings.inputTokens < 2048) throw new Error('MODEL_INPUT_TOKENS must be at least 2048.');
@@ -100,10 +100,10 @@ class ModelClient {
         return choice.message.content.trim();
     }
 
-    async embed(text, { query = false } = {}) {
+    async embed(text) {
         const profile = this.settings.embedding;
         const result = await this.request(profile, 'embeddings', {
-            model: profile.model, input: `${query ? profile.queryPrefix : profile.documentPrefix}${text}`, encoding_format: 'float'
+            model: profile.model, input: `${profile.documentPrefix}${text}`, encoding_format: 'float'
         });
         if (result.model && result.model !== profile.model) throw new Error('Embedding response model differs from EMBEDDING_MODEL.');
         if (result.data?.length !== 1 || result.data[0]?.index !== 0) throw new Error('Embedding endpoint must return exactly one vector at index 0.');

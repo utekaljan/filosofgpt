@@ -9,13 +9,14 @@ The book-to-Knowledge workflow now has an optional, inspectable local-model path
 - Exact source slices with stable IDs, offsets, coverage checks, chapter/unit
   syntheses, hierarchical book summaries, and normalized book/unit embeddings.
 - Resumable per-result caches; endpoint/model changes invalidate the appropriate
-  stage. Failed builds leave the previous retrieval generation available.
+  stage. Failed builds leave the previous corpus generation available.
 - Reciprocal cosine relationships, measured Knowledge capacity selection, and a
-  local JSON index using the same final book selection as the exported guides.
-- Question answering retrieves original text, supplies source IDs, guards the
-  input budget, and refuses citations outside the retrieved source set.
-- An offline RAG plumbing demo using the existing invented EPUB and an explicitly
-  labeled deterministic model substitute. HTTP integration tests use a local stub.
+  local source/vector catalog using the same final book selection as the exported guides.
+- Two complete three-chapter English EPUB examples with reciprocal source
+  references, processed through real model APIs by `npm run example:books`.
+- An offline corpus-generation demo using the existing invented EPUB and an
+  explicitly labeled deterministic model substitute. HTTP integration tests
+  use a localhost stub. New synthetic sources and syntheses are English.
 
 Compatible transitive dependency updates also resolve the inherited high-severity
 `ws` advisory and XML-parser advisories without changing the pinned converters.

@@ -15,9 +15,10 @@ Markdown sources for the FilosofGPT and PolyhistorGPT custom GPTs. These are
 descriptive figures from the personal project, not fixed public configuration
 values.
 
-The sole checked-in EPUB under `examples/` is the first-party synthetic fixture
-documented in `examples/README.md`. Preserve its digest and fully invented
-content boundary. `npm run demo` must stay an offline, private-data-free path
+The original EPUB fixture and two companion synthetic EPUB books under
+`examples/` are documented in `examples/README.md`. Preserve their digests and
+fully invented content boundary. Only these exact three EPUB paths are allowed
+in the published tree. `npm run demo` must stay an offline, private-data-free path
 through the standalone ingest adapter; it is distinct from the canonical
 `npm run ingest`/`npm run master` workflow. Do not replace it with a real work,
 excerpt, bibliographic record, private identifier, or corpus-derived fixture.
@@ -82,16 +83,23 @@ dependency-pin checks, whitespace checks, and the privacy scan in
 change.
 
 
-## Local model branch
+## Synthetic corpus branch
 
 Keep the original `npm run demo` offline EPUB contract and digest. The separate
-`demo:rag` path may use only the existing synthetic fixture and a clearly labeled
-nonsemantic adapter. Never present hashed demo vectors as real model embeddings
-or use them to claim retrieval quality. Both model endpoints must be explicitly
-configured for real calls; do not copy private endpoint settings or model caches.
+`demo:corpus` path may use only the existing synthetic fixture and a clearly
+labeled nonsemantic adapter. Never present hashed demo vectors as real model
+embeddings or claim measured semantic quality. Configure both model endpoints
+explicitly for real generation; keep local endpoint settings and model caches
+ignored. New synthetic sources, test inputs, and synthesis artifacts must use
+English.
+
+The project prepares knowledge corpora for downstream assistants. Generative
+model calls create unit/book syntheses, and embeddings connect related source
+units. Keep commands and documentation aligned with that purpose.
 
 Keep synthesis/embedding identities and checkpoints separate, preserve exact
-converted text slices, and publish the local active-generation pointer only
-after capacity and file audits. Knowledge and retrieval must use one final book
-selection. Validate the real HTTP contract with a localhost stub, including
-rebuild identity, failed-build recovery and evidence/citation boundaries.
+converted text slices, and switch the local active-generation pointer only
+after capacity and file audits. Knowledge and the source/vector catalog must
+use one final book selection. Validate the real HTTP contract with a localhost
+stub, including cache identity, failed-build recovery, relationships, and exact
+source coverage.

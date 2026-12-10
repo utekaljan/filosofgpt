@@ -16,15 +16,15 @@ corpus from which the architecture originated.
 ## Included by design
 
 - a tracked but empty `input/` drop folder whose contents are ignored;
-- one first-party synthetic EPUB plus equally synthetic routing metadata under
-  `examples/`, with its exact contents and digest documented there;
+- three first-party synthetic EPUBs and invented routing metadata under
+  `examples/`, with their contents and digests documented there;
 - transparent public classification and curation criteria plus JSON Schemas;
 - local integration code for pinned `epub2md`, Docling, and PDF.js dependencies;
 - deterministic pipeline code and tests that generate their own temporary
   synthetic PDF/EPUB documents.
 
 `input/`, `output/`, local `.env` files, every PDF, and every EPUB except the
-exact synthetic fixture path remain ignored; the safe
+three exact synthetic example paths remain ignored; the safe
 `.env.example` template contains only localhost examples and placeholder model IDs. Tests and
 private-corpus verification must use temporary directories and remove them when
 finished. The standalone conversion adapter can keep source books and converted
@@ -37,7 +37,7 @@ The upstream converter source trees are not copied into this repository.
 `node_modules/` and the Docling environment/model caches under `output/tools/`
 are generated and ignored; installed packages retain their own license files.
 The repository redistributes its integration code, dependency declarations, and
-the first-party synthetic demo fixture. See `THIRD_PARTY_NOTICES.md` for
+the first-party synthetic demo fixtures. See `THIRD_PARTY_NOTICES.md` for
 dependency versions, commits, and attribution.
 
 Conversion is local. In the canonical workflow, semantic classification and
@@ -82,17 +82,18 @@ only inside an initialized Git checkout.
 
 ## Optional local model branch
 
-`rag:build`, `synthetic`, `models:check`, and `ask` load ignored `.env`
+`corpus:build`, `synthetic`, and `models:check` load ignored `.env`
 configuration. Chat and embedding endpoints are chosen explicitly; no remote
 provider is a default fallback. The configured services receive source slices,
-source-derived summaries, or questions. A LAN URL does not itself establish a
+source-derived summaries. A LAN URL does not itself establish a
 server's retention policy. The pipeline does not persist API keys, and model
 errors omit response bodies because they can echo inputs or credentials.
 
-The local index, original text slices, summaries, vectors, relationships, model
+The source/vector catalog, original text slices, syntheses, relationships, model
 identities, and caches remain under ignored `output/`. Do not publish them with
-real input. The public demo uses only the existing invented EPUB and a clearly
-labeled deterministic adapter. Its cached artifacts are also generated and
+real input. The offline demo uses the original invented EPUB and a clearly labeled
+deterministic adapter. The companion-book example uses two additional invented
+EPUBs and explicitly configured real model endpoints. Its cached artifacts are also generated and
 ignored. The new source code and prompts were written as generic public
 interfaces; no private deployment, conversation transcript, or corpus record is
 needed to reproduce the sample.

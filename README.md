@@ -1,16 +1,17 @@
 # FilosofGPT
 
-**FilosofGPT** turns long-form books into curated knowledge sources for the
+**FilosofGPT** prepares compact, traceable knowledge corpora for MetaGPT and the
 FilosofGPT and PolyhistorGPT custom GPTs. It began as a way to discuss an EPUB/PDF
 reading collection: repeated LLM calls classify relevance, corpus-wide curation
 selects a useful subset, and a resumable pipeline converts and packages the text.
 The original project used roughly 150 selected books and about 20 large Markdown
 sources; those figures describe that workflow, not fixed limits in this code.
 
-The public repository demonstrates both that corpus engineering workflow and its
-newer synthetic retrieval path: source units, book and chapter summaries, local
-model embeddings, relationships, and question answering from original text.
-It includes a wholly invented EPUB, public prompts, and tests. Private books,
+The public repository demonstrates that corpus engineering workflow and its
+newer synthetic corpus branch: exact source units, unit and book syntheses,
+model embeddings, semantic relationships, and measured Knowledge exports.
+The model calls create the corpus; embeddings connect related source units.
+It includes three wholly invented EPUBs, public prompts, and tests. Private books,
 Custom GPT instructions, generated corpora, deployment settings, and model caches
 are excluded.
 
@@ -22,53 +23,91 @@ flowchart LR
     D --> E[Legacy Knowledge packages]
     D --> F[Exact source units]
     F --> G[Unit and book syntheses]
-    G --> H[Local model embeddings]
-    H --> I[Measured Knowledge guides and local index]
-    Q[Question] --> R[Cosine retrieval]
-    I --> R
-    F --> R
-    R --> S[Answer with original excerpts and source IDs]
+    G --> H[Model embeddings]
+    H --> I[Semantic relationships]
+    G --> J[Measured capacity selection]
+    I --> J
+    J --> K[Knowledge Markdown]
+    J --> L[Source and vector catalog]
+    J --> M[Byte and token audit]
 ```
 
-The local model path also accepts a small collection directly, bypassing
-classification and curation. Both paths keep input immutable and generated data
-under ignored `output/`. This is a runnable architecture sample with explicit
-limits, rather than a hosted product or a claim of evaluated answer quality.
+A small collection can also enter the synthetic branch directly, bypassing
+classification and curation. Both paths preserve the input files and keep
+generated data under ignored `output/`. This is a runnable architecture sample
+with explicit limits and inspectable artifacts.
 
-## New: local model synthesis and RAG
+## Get this version
 
-Chat and embedding models have separate OpenAI-compatible base URLs, model names,
-optional keys, and revisions. They can run on localhost or another machine on your
-LAN. No cloud account or vector database is required for this path.
+```bash
+git clone --branch codex/synthetic-corpus https://github.com/utekaljan/filosofgpt.git
+cd filosofgpt
+npm ci
+```
+
+Use Node.js 24 and the system `unzip` command. PDF input additionally needs the
+pinned converter setup documented below. Model servers run separately; the
+repository connects to the endpoints you configure in ignored `.env`.
+
+## New: synthetic corpus generation with model APIs
+
+Generative and embedding models have separate OpenAI-compatible base URLs,
+model names, optional keys, and revisions. They can run on localhost or another
+machine on your LAN. The shared API conventions make the generation pipeline
+independent of a particular model server.
 
 ```bash
 npm ci
-npm run demo:rag
-npm run ask -- --demo "What does the synthetic fixture demonstrate?"
+npm run demo:corpus
 ```
 
-The offline demo uses real EPUB conversion plus an explicitly labeled deterministic
-model substitute. It verifies the flow without a model server; it does not
-simulate semantic quality. To use real models and your own sources:
+This offline demo uses real EPUB conversion plus an explicitly labeled
+deterministic substitute for synthesis and embeddings. It verifies artifact
+creation without claiming model quality. All demonstration sources and generated
+syntheses are in English. To use real models and your own sources:
 
 ```bash
 cp .env.example .env
 # Set both endpoint URLs, model IDs, dimensions, and revisions in .env.
 npm run models:check
 # Put .md/.epub/.pdf files directly in input/; PDFs need setup:converters below.
-npm run rag:build
-npm run ask -- "What do these sources argue?"
+npm run corpus:build
 ```
 
-`rag:build` converts the input folder and starts with a one-book synthesis pilot.
-Use `--max-books=5` or `--all` to expand it. Original sources remain untouched.
-Summaries support retrieval; the answer model receives original text slices and
-source IDs. Matching reruns reuse checkpoints, and a failed build keeps the last
-successful local index. No upload is performed.
+`corpus:build` converts the input folder and starts with a one-book synthesis
+pilot. Use `--max-books=5` or `--all` to expand it. It creates unit and book
+syntheses, normalized embeddings, reciprocal semantic relationships, Knowledge
+Markdown, and a source/vector catalog. Matching reruns reuse checkpoints. A
+failed build keeps the last successful corpus generation. No upload is performed.
 
-See the [local model guide](docs/local-rag.md) for all settings, canonical pipeline
-integration, outputs, recovery, privacy boundaries, and quality limitations.
+See the [synthetic corpus guide](docs/synthetic-corpus.md) for all settings,
+canonical pipeline integration, outputs, recovery, and limitations.
 [Changes in 1.1](CHANGELOG.md) distinguish this update from the initial release.
+
+## Process two companion EPUB books
+
+The repository includes two English synthetic mini-books, each with three
+chapters and bibliographic references to the other book. They discuss attention,
+visual experience, confidence, and reporting criteria from complementary angles.
+After setting `.env` as described above, run:
+
+```bash
+npm run example:books
+npm run example:relations
+```
+
+This uses the real generative and embedding endpoints. It converts both books,
+creates chapter and book syntheses, computes semantic relationships at the
+unchanged cosine threshold of 0.6, and writes artifacts under
+`output/semantic-books/synthetic/FilosofGPT/`. The command ends with the active
+generation directory. Its `knowledge/` folder contains the Markdown export;
+`index.json` records exact source text, vectors, and each unit's `related` links.
+`example:relations` prints the cross-book chapter pairs and cosine scores
+without calling either model.
+
+The [example inventory](examples/README.md) documents the invented content,
+book structure, and file hashes. `npm run demo:corpus` remains the separate
+offline demonstration.
 
 ## Try a synthetic EPUB fixture
 
@@ -243,9 +282,9 @@ npm run ingest:preflight
 The `pip check` path above is for macOS/Linux. On Windows use
 `output\tools\docling-2.123.1\Scripts\python.exe -m pip check`.
 
-Tests create temporary fixtures and do not ship private books. The sole tracked
-EPUB exception is the explicitly allowlisted synthetic fixture under
-`examples/synthetic/`. `input/`, `output/`, `node_modules/`, all PDFs, and every
+Tests create temporary fixtures and do not ship private books. The three tracked
+EPUB exceptions are the explicitly allowlisted synthetic fixtures documented in
+[examples/README.md](examples/README.md). `input/`, `output/`, `node_modules/`, all PDFs, and every
 other EPUB are ignored. Private books and generated results used for local
 review must never be force-added or uploaded.
 

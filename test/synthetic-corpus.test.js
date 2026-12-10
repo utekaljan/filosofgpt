@@ -12,8 +12,7 @@ const exec = promisify(execFile);
 const { splitSource, sha256 } = require('../src/lib/source-units');
 const { tokenCount } = require('../src/lib/token-counter');
 const { ModelClient, readModelConfig, validateVector } = require('../src/lib/model-client');
-const { buildCorpus } = require('../src/pipeline/synthetic/build-corpus');
-const { loadIndex, answerQuestion } = require('../src/retrieval/local-rag');
+const { buildCorpus, relatedUnits } = require('../src/pipeline/synthetic/build-corpus');
 
 function settings(url) {
     return readModelConfig({
@@ -36,9 +35,8 @@ async function serverFixture(t) {
         if (request.url === '/vector/v1/embeddings') {
             response.end(JSON.stringify({ model: 'test-embedding', data: [{ index: 0, embedding: [1, 0, 0] }] }));
         } else if (request.url === '/chat/v1/chat/completions') {
-            const input = JSON.parse(body.messages.at(-1).content);
-            const content = input.question ? `Supported source [${input.sources[0].id}].` : JSON.stringify({
-                summary: state.malformed ? '' : 'A generated retrieval representation, distinct from the original evidence.',
+            const content = JSON.stringify({
+                summary: state.malformed ? '' : 'An English knowledge synthesis, distinct from the original source text.',
                 keyConcepts: ['evidence'], caveats: 'Synthetic protocol test.'
             });
             response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content } }] }));
@@ -56,13 +54,13 @@ function book(id = 'book-example') {
 }
 
 function temporaryRoot(t) {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'filosofgpt-rag-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'filosofgpt-corpus-'));
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     return root;
 }
 
 test('source slices preserve every character and token limits, including code fences and Unicode', () => {
-    const text = '# A\n\n' + 'Žluťoučký 🦉 original paragraph. '.repeat(200) + '\n\n```md\n## Fake heading\n```\n\n## B\n\nEnd.\n';
+    const text = '# A\n\n' + 'An owl 🦉 visits the café in this original paragraph. '.repeat(200) + '\n\n```md\n## Fake heading\n```\n\n## B\n\nEnd.\n';
     const units = splitSource(text, 'book-test', 80);
     assert.equal(units.map(unit => unit.text).join(''), text);
     assert.ok(units.length > 3);
@@ -84,7 +82,7 @@ test('validates endpoint configuration and vectors without accepting zero or mal
     assert.deepEqual(validateVector([3, 4], 2), [0.6, 0.8]);
 });
 
-test('real HTTP protocol, cached rebuild, source-grounded answer and incompatible embedding guard', async t => {
+test('real HTTP protocol, cached rebuild and independent embedding revision', async t => {
     const root = temporaryRoot(t);
     const { client, requests } = await serverFixture(t);
     const first = await buildCorpus({ root, books: [book()], client });
@@ -94,18 +92,11 @@ test('real HTTP protocol, cached rebuild, source-grounded answer and incompatibl
     assert.equal(requests.length, count, 'a matching rebuild makes no model calls');
     assert.equal(second.destination, first.destination);
     assert.ok(requests.findIndex(request => request.path.includes('embeddings')) > requests.map(request => request.path).lastIndexOf('/chat/v1/chat/completions'));
-    const index = loadIndex(root, client);
-    assert.equal(index.units.map(unit => unit.text).join(''), book().text);
-    const answer = await answerQuestion(index, client, 'What distinguishes the records?', { minSimilarity: 0 });
-    assert.ok(answer.sources.length);
-    const context = JSON.parse(requests.at(-1).body.messages.at(-1).content);
-    assert.ok(context.sources.some(source => source.text.includes('The original evidence')));
-    assert.ok(context.sources.every(source => !source.text.includes('generated retrieval representation')));
-    assert.ok(answer.sources.every(source => source.text === index.units.find(unit => unit.id === source.id).text));
+    assert.equal(first.index.units.map(unit => unit.text).join(''), book().text);
     const changed = new ModelClient({ ...client.settings, embedding: { ...client.settings.embedding, revision: '2' } });
-    assert.throws(() => loadIndex(root, changed), /Rebuild/);
     const before = requests.length;
-    await buildCorpus({ root, books: [book()], client: changed });
+    const rebuilt = await buildCorpus({ root, books: [book()], client: changed });
+    assert.notEqual(rebuilt.index.embeddingIdentity, first.index.embeddingIdentity);
     assert.ok(requests.length > before);
     assert.ok(requests.slice(before).every(request => request.path.includes('embeddings')), 'only embeddings need recomputation');
 });
@@ -120,14 +111,15 @@ test('model failure preserves the active generation and compatible unit checkpoi
     changed.text += '\nNew source evidence.';
     await assert.rejects(buildCorpus({ root, books: [changed], client }), /HTTP 503/);
     assert.equal(fs.readFileSync(path.join(root, 'current.json'), 'utf8'), pointer);
-    assert.ok(loadIndex(root, client).books.length);
+    const active = JSON.parse(pointer);
+    assert.ok(fs.existsSync(path.join(root, 'generations', active.generation, 'index.json')));
     state.fail = false;
     state.malformed = true;
     await assert.rejects(buildCorpus({ root, books: [changed], client }), /Invalid synthesis JSON/);
     assert.equal(fs.readFileSync(path.join(root, 'current.json'), 'utf8'), pointer);
 });
 
-test('capacity selection keeps Knowledge and retrieval on the same complete book set', async t => {
+test('capacity selection keeps Knowledge and the source catalog on the same complete book set', async t => {
     const root = temporaryRoot(t);
     const { client } = await serverFixture(t);
     const pilot = await buildCorpus({ root, books: [book()], client });
@@ -142,19 +134,18 @@ test('capacity selection keeps Knowledge and retrieval on the same complete book
     assert.ok(result.audit.files.every(item => item.tokens <= capacity));
 });
 
-test('retrieval abstains on missing evidence and rejects invented source identifiers', async t => {
-    const { client } = await serverFixture(t);
-    const root = temporaryRoot(t);
-    await buildCorpus({ root, books: [book()], client });
-    const index = loadIndex(root, client);
-    const noMatch = { ...index, units: index.units.map(unit => ({ ...unit, vector: [-1, 0, 0] })) };
-    let chatCalls = 0;
-    client.chat = async () => { chatCalls++; return '[unit-000000000000000000000000]'; };
-    assert.deepEqual((await answerQuestion(noMatch, client, 'Missing evidence')).sources, []);
-    assert.equal(chatCalls, 0);
-    await assert.rejects(answerQuestion(index, client, 'Existing evidence', { minSimilarity: 0 }), /outside/);
+test('relationships connect reciprocal semantic neighbors and preserve unrelated units', () => {
+    const units = [
+        { id: 'unit-a', vector: validateVector([1, 0, 0], 3) },
+        { id: 'unit-b', vector: validateVector([1, 0.1, 0], 3) },
+        { id: 'unit-c', vector: validateVector([-1, 0, 0], 3) }
+    ];
+    const result = relatedUnits(units, 1, 0.6);
+    assert.deepEqual(result[0].related.map(item => item.id), ['unit-b']);
+    assert.deepEqual(result[1].related.map(item => item.id), ['unit-a']);
+    assert.deepEqual(result[2].related, []);
+    assert.equal(result.length, units.length);
 });
-
 
 test('a fresh input folder and .env run through the real-model CLI path', async t => {
     const root = temporaryRoot(t);
@@ -173,11 +164,18 @@ test('a fresh input folder and .env run through the real-model CLI path', async 
     fs.writeFileSync(path.join(root, '.env'), Object.entries(env).map(([key, value]) => `${key}=${value}`).join('\n'));
     const processEnv = { ...process.env };
     for (const key of Object.keys(env)) delete processEnv[key];
-    await exec(process.execPath, ['src/cli/build-rag.js'], { cwd: root, env: processEnv });
-    const { stdout } = await exec(process.execPath, ['src/cli/ask.js', '--json', 'What distinguishes the records?'], { cwd: root, env: processEnv });
-    const result = JSON.parse(stdout);
-    assert.ok(result.sources.some(source => source.text.includes('The original evidence')));
+    await exec(process.execPath, ['src/cli/build-corpus.js'], { cwd: root, env: processEnv });
     const syntheticRoot = path.join(root, 'output', 'local', 'synthetic', 'FilosofGPT');
+    const pointer = JSON.parse(fs.readFileSync(path.join(syntheticRoot, 'current.json'), 'utf8'));
+    const generation = path.join(syntheticRoot, 'generations', pointer.generation);
+    const catalog = JSON.parse(fs.readFileSync(path.join(generation, 'index.json'), 'utf8'));
+    assert.equal(catalog.mode, 'model');
+    assert.equal(catalog.books.length, 1);
+    const converted = fs.readFileSync(path.join(root, 'output', 'local', 'markdown', 'example.md'), 'utf8');
+    assert.equal(catalog.units.map(unit => unit.text).join(''), converted);
+    const guide = fs.readFileSync(path.join(generation, 'knowledge', '01_FilosofGPT.md'), 'utf8');
+    assert.ok(guide.includes('An English knowledge synthesis'));
+    assert.ok(catalog.units.every(unit => guide.includes(unit.id)));
     for (const name of fs.readdirSync(syntheticRoot, { recursive: true })) {
         const file = path.join(syntheticRoot, name);
         if (fs.statSync(file).isFile()) assert.ok(!fs.readFileSync(file, 'utf8').includes('synthetic-secret'));

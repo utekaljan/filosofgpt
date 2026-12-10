@@ -26,7 +26,7 @@ function splitSource(text, bookId, maximumTokens = 1200) {
         offset += line.length;
     }
     // Attach heading-only and very short sections to adjacent prose. This keeps
-    // source coverage exact without making metadata-only retrieval candidates.
+    // source coverage exact without making metadata-only knowledge units.
     const meaningful = [boundaries[0]];
     for (const boundary of boundaries.slice(1)) {
         if (tokenCount(text.slice(meaningful.at(-1).start, boundary.start)) >= 64) meaningful.push(boundary);

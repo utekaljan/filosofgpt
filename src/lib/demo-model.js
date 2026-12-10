@@ -21,9 +21,6 @@ function demoModel() {
         },
         async chat(messages) {
             const input = JSON.parse(messages.at(-1).content);
-            if (input.question) {
-                return `Offline demo: these are retrieved excerpts, not a generated answer.\n\n${input.sources.map(source => `[${source.id}] ${source.text.trim()}`).join('\n\n')}`;
-            }
             const text = typeof input.source === 'string'
                 ? input.source.replace(/^#{1,6}.*$/gm, '').replace(/\s+/g, ' ').trim()
                 : input.source.map(item => item.summary).join(' ');

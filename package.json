@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "author": "Jan Utěkal",
-  "description": "Book corpus curation, inspectable synthesis and local-model RAG for FilosofGPT and PolyhistorGPT",
+  "description": "Book corpus curation, inspectable syntheses and model embeddings for FilosofGPT and PolyhistorGPT",
   "scripts": {
     "demo": "node src/cli/ingest.js --input=examples/synthetic --output=output/demo --classifier=metadata --catalog=examples/synthetic-catalog.json",
     "ingest": "node src/cli/run-all.js",
@@ -12,11 +12,12 @@
     "master": "node src/cli/run-all.js",
     "setup:converters": "node src/cli/setup-converters.js",
     "test": "node --test test/*.test.js",
-    "demo:rag": "node src/cli/build-rag.js --demo",
-    "rag:build": "node src/cli/build-rag.js",
     "synthetic": "node src/cli/synthetic.js",
     "models:check": "node src/cli/check-models.js",
-    "ask": "node src/cli/ask.js"
+    "demo:corpus": "node src/cli/build-corpus.js --demo",
+    "corpus:build": "node src/cli/build-corpus.js",
+    "example:books": "node src/cli/build-corpus.js --input=examples/semantic-books --output=output/semantic-books --max-books=2",
+    "example:relations": "node src/cli/show-relations.js --from=output/semantic-books"
   },
   "engines": {
     "node": ">=22.13.0 || >=24"
