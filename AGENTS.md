@@ -15,8 +15,9 @@ Markdown sources for the FilosofGPT and PolyhistorGPT custom GPTs. These are
 descriptive figures from the personal project, not fixed public configuration
 values.
 
-The original EPUB fixture and two companion synthetic EPUB books under
-`examples/` are documented in `examples/README.md`. Preserve their digests and
+The two companion EPUB books in `examples/books/` are documented in
+`examples/README.md`. The original conversion fixture is in `test/fixtures/epub/`
+and documented in `test/fixtures/README.md`. Preserve their digests and
 fully invented content boundary. Only these exact three EPUB paths are allowed
 in the published tree. `npm run demo` must stay an offline, private-data-free path
 through the standalone ingest adapter; it is distinct from the canonical

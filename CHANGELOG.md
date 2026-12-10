@@ -1,5 +1,18 @@
 # Changes
 
+## 1.1.1 — 2026-12-10
+
+- Shorter setup and a documented real-model verification run; an optional
+  six-passage embedding evaluation with unrelated controls.
+- Explicit final `knowledge-export` stage with tagged book/chapter cards,
+  cross-chapter links, original-text lookup fields, and a read-back audit.
+- Atomic Knowledge writes and verified reuse of healthy generations.
+- Preserve source author, title, and chapter headings in the standalone workflow.
+- Keep the two book examples under `examples/books/`; move the small offline
+  conversion fixture to `test/fixtures/epub/` without changing its contents.
+- Reject placeholder model configuration before conversion, clarify setup, and
+  distinguish connection errors from timeouts without echoing server bodies.
+
 ## 1.1.0 — 2026-12-10
 
 The book-to-Knowledge workflow now has an optional, inspectable local-model path.

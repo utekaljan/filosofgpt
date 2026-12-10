@@ -34,7 +34,7 @@ test('keeps one canonical operator workflow and one bounded public demo', () => 
     assert.equal(packageDocument.scripts.master, packageDocument.scripts.ingest);
     assert.equal(
         packageDocument.scripts.demo,
-        'node src/cli/ingest.js --input=examples/synthetic --output=output/demo --classifier=metadata --catalog=examples/synthetic-catalog.json'
+        'node src/cli/ingest.js --input=test/fixtures/epub --output=output/demo --classifier=metadata --catalog=test/fixtures/epub/catalog.json'
     );
     assert.equal(packageDocument.scripts.status, undefined);
 });

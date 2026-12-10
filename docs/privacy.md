@@ -17,7 +17,8 @@ corpus from which the architecture originated.
 
 - a tracked but empty `input/` drop folder whose contents are ignored;
 - three first-party synthetic EPUBs and invented routing metadata under
-  `examples/`, with their contents and digests documented there;
+  `examples/books/` and `test/fixtures/epub/`, with contents and digests documented
+  in their respective README files;
 - transparent public classification and curation criteria plus JSON Schemas;
 - local integration code for pinned `epub2md`, Docling, and PDF.js dependencies;
 - deterministic pipeline code and tests that generate their own temporary

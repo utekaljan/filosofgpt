@@ -23,9 +23,9 @@ books_original/
 inputs/
 *.epub
 *.pdf
-!examples/synthetic/synthetic-epub-fixture.epub
-!examples/semantic-books/attention-and-the-measured-mind.epub
-!examples/semantic-books/confidence-and-the-reporting-mind.epub
+!test/fixtures/epub/synthetic-epub-fixture.epub
+!examples/books/attention-and-the-measured-mind.epub
+!examples/books/confidence-and-the-reporting-mind.epub
 
 # Stable local drop folder: keep the directory, ignore everything put in it
 input/*

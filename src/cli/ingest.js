@@ -96,7 +96,7 @@ function preflight() {
 function printPreflight(result) {
     console.log(`Input: ${relativeForDisplay(inputDir)}`);
     console.log(`Output: ${relativeForDisplay(outputDir)}`);
-    console.log(`Classifier: ${classifier}${classifier === 'openai' ? ` (${model})` : ''}`);
+    console.log(classifier === 'none' ? 'Mode: source conversion; semantic classification is not requested.' : `Classifier: ${classifier}${classifier === 'openai' ? ` (${model})` : ''}`);
     console.log(`Supported files: ${result.files.length}`);
     for (const warning of result.warnings) console.warn(`Warning: ${warning}`);
     for (const error of result.errors) console.error(`Error: ${error}`);
@@ -269,6 +269,19 @@ function cleanReadyDirectory(readyDir) {
     if (fs.existsSync(readyDir)) fs.rmSync(readyDir, { recursive: true, force: true });
 }
 
+function convertedSourceMetadata(record, markdownDir) {
+    const buffer = Buffer.alloc(8192);
+    const descriptor = fs.openSync(path.join(markdownDir, record.markdownName), 'r');
+    let bytes;
+    try { bytes = fs.readSync(descriptor, buffer, 0, buffer.length, 0); }
+    finally { fs.closeSync(descriptor); }
+    const opening = buffer.subarray(0, bytes).toString('utf8');
+    return {
+        title: opening.match(/^#[ \t]+([^\r\n]+)$/m)?.[1].trim() || path.basename(record.sourceName, path.extname(record.sourceName)),
+        author: opening.match(/^##[ \t]+Author:[ \t]*([^\r\n]+)$/mi)?.[1].trim() || ''
+    };
+}
+
 async function buildCatalog(records, markdownDir) {
     const definitions = classifier === 'metadata' ? loadMetadataDefinitions() : [];
     const readyDir = path.join(outputDir, 'ready');
@@ -283,8 +296,7 @@ async function buildCatalog(records, markdownDir) {
             classification = await classifyWithOpenAI(record, markdownDir);
         } else {
             classification = {
-                author: '',
-                title: path.basename(record.sourceName, path.extname(record.sourceName)),
+                ...convertedSourceMetadata(record, markdownDir),
                 summaryCz: '',
                 target: 'unclassified',
                 confidence: null,
@@ -339,7 +351,9 @@ async function main() {
     const summary = await buildCatalog(records, markdownDir);
     fs.rmSync(path.join(outputDir, 'temp'), { recursive: true, force: true });
     fs.rmSync(path.join(outputDir, '.DS_Store'), { force: true });
-    console.log(`\nIngest completed: ${summary.convertedCount} converted, ${summary.classifiedCount} classified, ${summary.unclassifiedCount} unclassified.`);
+    console.log(classifier === 'none'
+        ? `\nSource conversion completed: ${summary.convertedCount} books; source titles and authors preserved. Semantic classification was not requested.`
+        : `\nIngest completed: ${summary.convertedCount} converted, ${summary.classifiedCount} classified, ${summary.unclassifiedCount} unclassified.`);
     console.log(`Markdown: ${relativeForDisplay(markdownDir)}`);
     console.log(`Prepared copies: ${relativeForDisplay(path.join(outputDir, 'ready'))}`);
     console.log(`Catalog: ${relativeForDisplay(path.join(outputDir, 'catalog.json'))}`);

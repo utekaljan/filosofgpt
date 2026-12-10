@@ -13,6 +13,7 @@ const { splitSource, sha256 } = require('../src/lib/source-units');
 const { tokenCount } = require('../src/lib/token-counter');
 const { ModelClient, readModelConfig, validateVector } = require('../src/lib/model-client');
 const { buildCorpus, relatedUnits } = require('../src/pipeline/synthetic/build-corpus');
+const { publishKnowledgeGeneration, buildKnowledgeExport } = require('../src/lib/synthetic-export');
 
 function settings(url) {
     return readModelConfig({
@@ -87,10 +88,19 @@ test('real HTTP protocol, cached rebuild and independent embedding revision', as
     const { client, requests } = await serverFixture(t);
     const first = await buildCorpus({ root, books: [book()], client });
     assert.ok(first.audit.ok);
+    const knowledge = path.join(first.destination, 'knowledge', first.audit.files[0].name);
+    const beforeStat = fs.statSync(knowledge);
     const count = requests.length;
     const second = await buildCorpus({ root, books: [book()], client });
     assert.equal(requests.length, count, 'a matching rebuild makes no model calls');
     assert.equal(second.destination, first.destination);
+    assert.equal(second.reused, true);
+    assert.equal(fs.statSync(knowledge).mtimeMs, beforeStat.mtimeMs, 'healthy active Knowledge is not rewritten');
+    const markdown = fs.readFileSync(knowledge, 'utf8');
+    assert.equal([...markdown.matchAll(/^## BOOK_CARD:/gm)].length, first.index.books.length);
+    assert.equal([...markdown.matchAll(/^CHAPTER_ID:/gm)].length, first.index.units.length);
+    assert.ok(markdown.includes('SOURCE_CATALOG: ../index.json'));
+    assert.equal(first.audit.chapterCardCount, first.index.units.length);
     assert.ok(requests.findIndex(request => request.path.includes('embeddings')) > requests.map(request => request.path).lastIndexOf('/chat/v1/chat/completions'));
     assert.equal(first.index.units.map(unit => unit.text).join(''), book().text);
     const changed = new ModelClient({ ...client.settings, embedding: { ...client.settings.embedding, revision: '2' } });
@@ -164,6 +174,10 @@ test('a fresh input folder and .env run through the real-model CLI path', async 
     fs.writeFileSync(path.join(root, '.env'), Object.entries(env).map(([key, value]) => `${key}=${value}`).join('\n'));
     const processEnv = { ...process.env };
     for (const key of Object.keys(env)) delete processEnv[key];
+    fs.writeFileSync(path.join(root, '.env'), Object.entries({ ...env, LLM_MODEL: 'replace-with-your-chat-model-id' }).map(([key, value]) => `${key}=${value}`).join('\n'));
+    await assert.rejects(exec(process.execPath, ['src/cli/build-corpus.js'], { cwd: root, env: processEnv }), /template value/);
+    assert.equal(fs.existsSync(path.join(root, 'output')), false, 'invalid configuration fails before conversion');
+    fs.writeFileSync(path.join(root, '.env'), Object.entries(env).map(([key, value]) => `${key}=${value}`).join('\n'));
     await exec(process.execPath, ['src/cli/build-corpus.js'], { cwd: root, env: processEnv });
     const syntheticRoot = path.join(root, 'output', 'local', 'synthetic', 'FilosofGPT');
     const pointer = JSON.parse(fs.readFileSync(path.join(syntheticRoot, 'current.json'), 'utf8'));
@@ -180,4 +194,61 @@ test('a fresh input folder and .env run through the real-model CLI path', async 
         const file = path.join(syntheticRoot, name);
         if (fs.statSync(file).isFile()) assert.ok(!fs.readFileSync(file, 'utf8').includes('synthetic-secret'));
     }
+});
+
+
+test('failed Knowledge publication leaves the previous generation intact and can resume', async t => {
+    const root = temporaryRoot(t);
+    const { client } = await serverFixture(t);
+    const first = await buildCorpus({ root, books: [book()], client });
+    const pointer = fs.readFileSync(path.join(root, 'current.json'), 'utf8');
+    const knowledge = path.join(first.destination, 'knowledge', first.audit.files[0].name);
+    const original = fs.readFileSync(knowledge, 'utf8');
+    const next = structuredClone(first.index);
+    next.units[0].synthesis.summary += ' Additional synthesis evidence.';
+    const files = buildKnowledgeExport(next.books, next.units, first.audit.limits);
+    const write = fs.writeFileSync;
+    try {
+        fs.writeFileSync = (file, ...args) => {
+            if (String(file).includes('.md.tmp-')) {
+                write(file, 'Interrupted temporary file.');
+                throw new Error('Simulated disk write failure.');
+            }
+            return write(file, ...args);
+        };
+        assert.throws(() => publishKnowledgeGeneration(root, next, files, first.audit.limits), /Simulated disk write failure/);
+    } finally { fs.writeFileSync = write; }
+    assert.equal(fs.readFileSync(path.join(root, 'current.json'), 'utf8'), pointer);
+    assert.equal(fs.readFileSync(knowledge, 'utf8'), original);
+    const recovered = publishKnowledgeGeneration(root, next, files, first.audit.limits);
+    assert.notEqual(recovered.destination, first.destination);
+    assert.ok(recovered.audit.ok);
+    assert.ok(fs.readFileSync(path.join(recovered.destination, 'knowledge', recovered.audit.files[0].name), 'utf8').includes('Additional synthesis evidence.'));
+});
+
+test('network diagnostics distinguish refusal and timeout while omitting server bodies and keys', async t => {
+    const probe = http.createServer();
+    await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
+    const port = probe.address().port;
+    await new Promise(resolve => probe.close(resolve));
+    const unavailable = new ModelClient(settings(`http://127.0.0.1:${port}`));
+    await assert.rejects(unavailable.chat([{ role: 'user', content: 'Test.' }]), error => {
+        assert.match(error.message, /ECONNREFUSED/);
+        assert.match(error.message, /chat\/v1\/chat\/completions/);
+        assert.doesNotMatch(error.message, /timed out/);
+        return true;
+    });
+    const waiting = http.createServer((_request, _response) => {});
+    await new Promise(resolve => waiting.listen(0, '127.0.0.1', resolve));
+    t.after(() => { waiting.closeAllConnections(); waiting.close(); });
+    const slow = new ModelClient({ ...settings(`http://127.0.0.1:${waiting.address().port}`), timeoutMs: 40 });
+    await assert.rejects(slow.chat([{ role: 'user', content: 'Test.' }]), /timed out after 0.04 seconds/);
+    const { client, state } = await serverFixture(t);
+    state.fail = true;
+    client.settings.llm.apiKey = 'synthetic-sensitive-key';
+    await assert.rejects(client.chat([{ role: 'user', content: 'Test.' }]), error => {
+        assert.match(error.message, /HTTP 503/);
+        assert.doesNotMatch(error.message, /Do not echo|synthetic-sensitive-key/);
+        return true;
+    });
 });

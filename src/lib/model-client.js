@@ -24,7 +24,11 @@ function readModelConfig(env = process.env) {
     if (env === process.env && fs.existsSync(path.join(projectRoot, '.env'))) process.loadEnvFile(path.join(projectRoot, '.env'));
     const required = name => {
         if (!env[name]?.trim()) throw new Error(`Set ${name} in .env or the environment. See .env.example.`);
-        return env[name].trim();
+        const value = env[name].trim();
+        if (/^(?:replace-with-|configure-me$|your-(?:chat|embedding)-model)/i.test(value)) {
+            throw new Error(`${name} still contains a template value. Edit .env with your running model server settings; copying .env.example alone does not configure the models.`);
+        }
+        return value;
     };
     const settings = {
         llm: {
@@ -56,6 +60,41 @@ function validateVector(vector, dimensions) {
     return vector.map(value => value / norm);
 }
 
+function safeEndpoint(profile, suffix) {
+    const endpoint = `${profile.baseUrl}/${suffix}`;
+    return profile.apiKey ? endpoint.split(profile.apiKey).join('<redacted>') : endpoint;
+}
+
+function requestFailure(error, profile, suffix, timeoutMs) {
+    const codes = new Set();
+    const pending = [error];
+    const seen = new Set();
+    while (pending.length && seen.size < 20) {
+        const item = pending.shift();
+        if (!item || seen.has(item)) continue;
+        seen.add(item);
+        if (typeof item.code === 'string') codes.add(item.code);
+        if (item.cause) pending.push(item.cause);
+        if (Array.isArray(item.errors)) pending.push(...item.errors);
+    }
+    let detail;
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+        detail = `timed out after ${timeoutMs / 1000} seconds`;
+    } else if (codes.has('UND_ERR_CONNECT_TIMEOUT') || codes.has('ETIMEDOUT')) {
+        detail = 'connection timed out before the request completed; check server reachability';
+    } else if (codes.has('ECONNREFUSED')) {
+        detail = 'connection refused (ECONNREFUSED); no model server is accepting connections at this address';
+    } else if (codes.has('ENOTFOUND')) {
+        detail = 'hostname not found (ENOTFOUND)';
+    } else if (codes.has('EHOSTUNREACH') || codes.has('ENETUNREACH')) {
+        detail = 'host or network is unreachable; check the LAN connection and server address';
+    } else {
+        const known = [...codes].filter(code => /^(?:ECONNRESET|EPIPE|UND_ERR_SOCKET|CERT_HAS_EXPIRED|DEPTH_ZERO_SELF_SIGNED_CERT|ERR_TLS_CERT_ALTNAME_INVALID)$/.test(code));
+        detail = known.length ? `network or TLS failure (${known.join(', ')})` : 'network request failed; check the server address and network connection';
+    }
+    return new Error(`${suffix} failed at ${safeEndpoint(profile, suffix)}: ${detail}. No automatic retry was made.`);
+}
+
 class ModelClient {
     constructor(settings) {
         this.settings = settings;
@@ -76,11 +115,11 @@ class ModelClient {
                 headers: { 'Content-Type': 'application/json', ...(profile.apiKey ? { Authorization: `Bearer ${profile.apiKey}` } : {}) },
                 body: JSON.stringify(body)
             });
-        } catch {
-            throw new Error(`${suffix} request failed or timed out. Check the configured endpoint and model server.`);
+        } catch (error) {
+            throw requestFailure(error, profile, suffix, this.settings.timeoutMs);
         }
         // Do not echo server diagnostics: they can contain source text or credentials.
-        if (!response.ok) throw new Error(`${suffix} returned HTTP ${response.status}. Check server logs locally; no automatic retry was made.`);
+        if (!response.ok) throw new Error(`${suffix} returned HTTP ${response.status} at ${safeEndpoint(profile, suffix)}. Check the configured model and authentication; server response text was omitted.`);
         try { return await response.json(); } catch { throw new Error(`${suffix} returned invalid JSON.`); }
     }
 

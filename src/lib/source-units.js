@@ -29,7 +29,14 @@ function splitSource(text, bookId, maximumTokens = 1200) {
     // source coverage exact without making metadata-only knowledge units.
     const meaningful = [boundaries[0]];
     for (const boundary of boundaries.slice(1)) {
-        if (tokenCount(text.slice(meaningful.at(-1).start, boundary.start)) >= 64) meaningful.push(boundary);
+        const previous = meaningful.at(-1);
+        const prefix = text.slice(previous.start, boundary.start);
+        if (tokenCount(prefix) >= 64) meaningful.push(boundary);
+        else if (!/^(?:Author:|Section\s+\d+$|Page\s+\d+$)/i.test(boundary.title) &&
+            !prefix.replace(/^#{1,6}[ \t]+[^\n]*$/gm, '').trim()) {
+            // Converter labels stay in the slice; the actual chapter names the card.
+            previous.title = boundary.title;
+        }
     }
     if (meaningful.length > 1 && tokenCount(text.slice(meaningful.at(-1).start)) < 64) meaningful.pop();
     boundaries.splice(0, boundaries.length, ...meaningful);

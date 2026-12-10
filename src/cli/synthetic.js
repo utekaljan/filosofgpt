@@ -27,7 +27,9 @@ async function main() {
     const { books, excluded } = loadBooks(inputRoot, { canonical, corpus, maxBooks });
     const root = path.join(inputRoot, 'synthetic', corpus);
     const result = await buildCorpus({ books, excluded, root, client, unitTokens });
-    console.log(`Activated local corpus generation: ${result.index.books.length} books, ${result.index.units.length} source units, ${result.audit.files.length} audited Knowledge files.`);
+    console.log(`Activated local corpus generation: ${result.index.books.length} books, ${result.index.units.length} source chapters/units, ${result.audit.files.length} audited Knowledge files.`);
+    console.log(`Tagged cards: ${result.audit.bookCardCount} BOOK_CARD, ${result.audit.chapterCardCount} CHAPTER_CARD.`);
+    console.log(`Knowledge Markdown: ${path.relative(projectRoot, path.join(result.destination, 'knowledge'))}`);
     console.log(`Artifacts: ${path.relative(projectRoot, result.destination)}`);
 }
 

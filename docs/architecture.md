@@ -35,7 +35,7 @@ instead of rebuilding the whole ignored `output/` tree.
 
 `npm run demo` does not invoke this full workflow. It calls the standalone
 `src/cli/ingest.js` adapter with a first-party synthetic EPUB and equally
-synthetic metadata from `examples/`, then writes converted Markdown, a catalog,
+synthetic metadata from `test/fixtures/epub/`, then writes converted Markdown, a catalog,
 and a routed copy below `output/demo/`. It exercises the real `epub2md`
 integration, deliberately needs neither Codex nor Docling, and does not claim to
 exercise LLM classification, corpus-wide curation, merge, or the final audit.
@@ -84,7 +84,9 @@ generation and embedding contracts, plus model identity. The two endpoints may
 run on different machines. `src/pipeline/synthetic/build-corpus.js` validates
 and caches unit/book syntheses, reduces book inputs hierarchically, embeds only
 after synthesis, constructs reciprocal relationships, and measures final
-Knowledge capacity.
+Knowledge capacity. `src/lib/synthetic-export.js` renders tagged book/chapter
+cards, checks final IDs and links, audits the written files, and activates the
+generation only after success.
 
 A successful generation contains a JSON source/vector catalog, Markdown
 knowledge cards, and a byte/token audit. The active pointer is switched
@@ -93,3 +95,17 @@ independently reusable. Knowledge and the source/vector catalog use the same
 final book set. The artifacts provide traceable knowledge for downstream
 assistants. English synthetic fixtures and a localhost HTTP stub exercise the
 public generation pipeline. See [the detailed guide](synthetic-corpus.md).
+
+
+## Verification boundaries
+
+`test/synthetic-corpus.test.js` runs the real HTTP client against a local stub
+and checks cache identities, partial failure, final selection, source coverage,
+and atomic publication. `test/semantic-books.test.js` checks the two EPUBs and
+their converted source metadata. These tests run without model weights.
+
+`src/cli/evaluate-embeddings.js` optionally embeds six first-party control
+passages. The scoring function in `src/lib/embedding-evaluation.js` checks
+paired-paraphrase ranking against unrelated topics and reports threshold
+behavior. It does not change the corpus builder or calibrate its threshold.
+See [verification evidence](verification.md) for measured results and limits.

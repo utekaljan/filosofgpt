@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "samples": [
+    {
+      "id": "attention-a",
+      "group": "attention",
+      "text": "In a visual experiment, participants divide their attention between a central task and a faint peripheral stimulus. Their subjective visibility ratings may change even when forced-choice discrimination stays stable. The study distinguishes conscious experience, decision criteria, and confidence in a report."
+    },
+    {
+      "id": "attention-b",
+      "group": "attention",
+      "text": "A laboratory study compares perceptual accuracy with self-reported clarity under distraction. Observers classify a weak image and then describe how clearly they saw it. Changing the standard for reporting can alter confidence without demonstrating a change in visual experience."
+    },
+    {
+      "id": "bread-a",
+      "group": "bread",
+      "text": "To prepare a sourdough loaf, mix flour, water, salt, and an active starter. Fold the dough during bulk fermentation, shape it, and allow it to proof. Bake in a covered hot pot before removing the lid to brown the crust."
+    },
+    {
+      "id": "bread-b",
+      "group": "bread",
+      "text": "A baker feeds a fermented flour culture before using it to raise bread. After mixing and resting the dough, repeated folds build strength. The shaped loaf expands during its final rise and is baked with steam to develop an open crumb and a crisp crust."
+    },
+    {
+      "id": "brakes-a",
+      "group": "brakes",
+      "text": "A bicycle with hydraulic disc brakes can develop a soft lever when air enters the fluid line. Bleeding removes bubbles from the circuit. The mechanic also inspects the rotor and replaces worn pads, keeping oil away from the friction surfaces."
+    },
+    {
+      "id": "brakes-b",
+      "group": "brakes",
+      "text": "When servicing a hydraulic bicycle brake, a technician checks the caliper, brake pads, and metal disc. Spongy lever travel can indicate trapped air, so the system may need fresh fluid and careful bleeding. Contaminated pads can reduce stopping power."
+    }
+  ]
+}

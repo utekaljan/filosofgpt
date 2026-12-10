@@ -11,17 +11,17 @@ const test = require('node:test');
 const projectRoot = path.resolve(__dirname, '..');
 
 test('checked-in synthetic EPUB runs through the current standalone adapter', () => {
-    const epubPath = path.join(projectRoot, 'examples', 'synthetic', 'synthetic-epub-fixture.epub');
+    const epubPath = path.join(projectRoot, 'test', 'fixtures', 'epub', 'synthetic-epub-fixture.epub');
     const digest = crypto.createHash('sha256').update(fs.readFileSync(epubPath)).digest('hex');
     assert.equal(digest, '860a7fe6ad9cfb0ebf3b0082a8ee25a5a65ef6b597ae56f82cacb764ac316527');
     const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'filosof-synthetic-demo-'));
     try {
         const result = spawnSync(process.execPath, [
             path.join(projectRoot, 'src', 'cli', 'ingest.js'),
-            '--input=examples/synthetic',
+            '--input=test/fixtures/epub',
             `--output=${outputDir}`,
             '--classifier=metadata',
-            '--catalog=examples/synthetic-catalog.json'
+            '--catalog=test/fixtures/epub/catalog.json'
         ], {
             cwd: projectRoot,
             encoding: 'utf8'

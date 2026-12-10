@@ -29,7 +29,7 @@ npm run example:relations
 ```
 
 The command processes the two three-chapter English EPUBs under
-`examples/semantic-books/`. They contain reciprocal bibliographic references
+`examples/books/`. They contain reciprocal bibliographic references
 and complementary arguments about attention, confidence, and visual reports.
 All conversion, synthesis, vector, relationship, and audit artifacts are written
 to `output/semantic-books/`. Read `synthetic/FilosofGPT/current.json` there to
@@ -37,7 +37,7 @@ locate the active generation. `example:relations` prints a readable cross-book
 relationship report without model requests.
 
 A cross-book relationship appears in a unit's `related` list and as
-`RELATED_UNITS` in its Knowledge card. Scores are computed from real normalized
+`RELATED_CHAPTER_IDS` in its Knowledge card. Scores are computed from real normalized
 model embeddings. The rule is reciprocal top-three neighbors with cosine at
 least 0.6. Source references do not directly create graph edges. The example is
 chosen to exercise related content and is not a general quality evaluation.
@@ -45,7 +45,7 @@ chosen to exercise related content and is not a general quality evaluation.
 The underlying command also accepts explicit input and output locations:
 
 ```bash
-npm run corpus:build -- --input=examples/semantic-books --output=output/semantic-books --max-books=2
+npm run corpus:build -- --input=examples/books --output=output/semantic-books --max-books=2
 ```
 
 Custom output locations must be child directories of `output/`. The example
@@ -53,9 +53,15 @@ leaves the default `input/` and `output/local/` collection alone.
 
 ## Configure the model APIs
 
+From the cloned repository root (where `package.json` lives):
+
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
+
+This preserves an existing `.env`. The copied file is a template and must be
+edited before a real build; placeholder model IDs are rejected before conversion.
+Use `ls -la .env*` to show these hidden files.
 
 Set `LLM_BASE_URL`, `LLM_MODEL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and
 `EMBEDDING_DIMENSIONS` to the values served by your model servers. Base URLs
@@ -67,8 +73,9 @@ Environment variables take precedence over `.env`; `.env` is ignored by Git.
 npm run models:check
 ```
 
-This sends one short embedding input and one short generation request through
-`POST /embeddings` and `POST /chat/completions`. It checks usable responses
+This sends one short generation request through `POST /chat/completions`, then
+one short input through `POST /embeddings`. Progress includes a heartbeat while
+waiting for a slow CPU model. It checks usable responses
 without depending on a vendor-specific health endpoint or metadata format.
 The shared API conventions are the part reused from the separate model-client
 workflow; the operations here build a knowledge corpus.
@@ -108,7 +115,7 @@ This shortcut uses the standalone converter, without semantic classification or
 relative corpus curation. It treats the supplied collection as FilosofGPT input.
 Use `--corpus=PolyhistorGPT` for the other corpus. Recursive inventory,
 deduplication, classification, and corpus-wide selection remain in the canonical
-workflow described below.
+workflow described below and in the [curated library guide](curated-workflow.md).
 
 A matching rerun reuses conversion, synthesis, and embedding results. The new
 catalog is derived from the current input list, so removed works leave the next
@@ -149,7 +156,7 @@ output/local/                         standalone conversion and catalog
     current.json                      atomic pointer to a successful generation
     generations/<content-hash>/
       index.json                      source slices, syntheses, vectors, relationships
-      knowledge/*.md                  English book and unit knowledge cards
+      knowledge/*.md                  tagged English book and chapter cards
       audit.json                      actual bytes, tokens, selection, file hashes
 ```
 
@@ -157,6 +164,24 @@ Demo artifacts use `output/demo/`. Canonical artifacts use
 `output/synthetic/<corpus>/`. These are local files. The active pointer switches
 only after the generation passes its audits. A failed build keeps the previous
 active generation and completed cache entries.
+
+The final `knowledge-export` phase renders the related chapters as tagged
+Markdown, then reads the written files back and audits their IDs, links, bytes,
+and actual token counts. `BOOK_CARD` sections contain `BOOK_ID`, `AUTHOR`,
+`TITLE`, `CHAPTER_IDS`, `RELATED_BOOK_IDS`, and the book synthesis. `CHAPTER_CARD`
+sections contain `CHAPTER_ID`, source metadata, `RELATED_CHAPTER_IDS`, and the
+chapter synthesis. `RETRIEVAL_TERMS` currently repeats the extracted key concepts;
+it is not a separate inference step. Long source sections can span several cards.
+
+`SOURCE_CATALOG: ../index.json` and `ORIGINAL_TEXT_LOOKUP: units[id=...]` locate
+the exact original slice beside the Knowledge folder. The Markdown contains
+syntheses; original source slices and vectors stay in the local catalog. Uploading
+the Markdown alone does not provide an assistant with that catalog or a retrieval
+service. Downstream integration must supply access to original text separately.
+
+Healthy existing generations are reused without rewriting their Knowledge files.
+New files are written atomically, and `current.json` changes only after the final
+audit succeeds. The console prints the final Knowledge directory.
 
 Capacity selection runs after synthesis. It measures actual cards with both
 `o200k_base` and `cl100k_base`, taking the higher result for each file's limit,
@@ -204,3 +229,19 @@ choose endpoints with suitable data-handling behavior.
 The current lockfile reports moderate advisories in the EPUB converter's
 CSS-parser chain, without a compatible fix advertised by `npm audit`. High and
 critical audit checks pass; the dependency audit is not empty.
+
+
+## Optional semantic controls
+
+After configuring `.env`, `npm run eval:embeddings` sends six short English
+passages to the embedding endpoint: two paraphrases each about visual attention,
+bread baking, and bicycle brakes. For every passage it checks whether the paired
+paraphrase ranks strictly above every unrelated topic. It also reports how many
+related and unrelated pairs exceed the builder's fixed `0.6` cosine threshold.
+
+The report stays at `output/evaluation/embedding-pairs.json`, with the fixture
+hash, embedding identity, pair scores, margins, and elapsed time. The evaluation
+does not call the generative model or modify a corpus generation. These easy
+controls can catch a broken or nonsemantic embedding setup; they do not measure
+synthesis fidelity or difficult in-domain discrimination. See the
+[measured verification](verification.md).

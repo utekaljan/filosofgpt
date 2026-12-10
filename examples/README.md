@@ -1,35 +1,6 @@
-# Synthetic EPUB demo
+# Companion EPUB example
 
-`synthetic/synthetic-epub-fixture.epub` is a first-party test asset created only
-for this repository. Every bibliographic field and every sentence inside it is
-invented. It contains no real book, author, excerpt, page number, section title,
-private identifier, conversation output, or private-corpus metadata.
-
-The EPUB contains only the standard package files required for a minimal EPUB
-2 conversion test:
-
-- `mimetype`;
-- `META-INF/container.xml`;
-- `OEBPS/content.opf`;
-- `OEBPS/toc.ncx`;
-- `OEBPS/chapter.xhtml`.
-
-The fixed file has this digest:
-
-- SHA-256: `860a7fe6ad9cfb0ebf3b0082a8ee25a5a65ef6b597ae56f82cacb764ac316527`
-
-`synthetic-catalog.json` contains only the equally invented routing metadata
-needed to run the demo without an LLM call. The test in
-`test/public-demo.test.js` verifies the digest and confirms that the fixture is
-processed by the pinned `epub2md` converter.
-
-The EPUB fixture and its routing metadata are first-party repository content
-licensed under the root [MIT License](../LICENSE).
-
-
-## Two companion synthetic books
-
-`semantic-books/` contains two complete, first-party English EPUB 2 mini-books.
+`books/` contains two complete, first-party English EPUB 2 mini-books.
 Each has three chapters, title/author/language metadata, an OPF manifest and
 spine, and an NCX table of contents. All prose, authors, studies, and identifiers
 are invented for this repository and use the root MIT license.
@@ -67,10 +38,13 @@ three converted chapters per book, preservation of companion-book references,
 and exact source-unit coverage. It does not call a real model or assert a
 predetermined embedding similarity. `npm run example:books` uses the real
 configured services. Inspect each unit's `related` entries in the active
-`index.json` and `RELATED_UNITS` in the Knowledge cards.
+`index.json` and `RELATED_CHAPTER_IDS` in the Knowledge cards.
 
 `example:relations` reads the active source catalog and prints cross-book unit
 pairs with cosine scores. It makes no model requests. Use `-- --json` for a
 machine-readable report. The output depends on the configured model and the
 generated syntheses; a rerun with different settings need not reproduce the
 same relationship count or scores.
+
+The tiny offline conversion fixture lives under `test/fixtures/epub/`; it is not
+a second user-facing book collection. See [test fixtures](../test/fixtures/README.md).

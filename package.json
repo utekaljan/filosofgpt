@@ -1,12 +1,12 @@
 {
   "name": "filosofgpt-polyhistorgpt-corpus-pipeline",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "license": "MIT",
   "author": "Jan Utěkal",
   "description": "Book corpus curation, inspectable syntheses and model embeddings for FilosofGPT and PolyhistorGPT",
   "scripts": {
-    "demo": "node src/cli/ingest.js --input=examples/synthetic --output=output/demo --classifier=metadata --catalog=examples/synthetic-catalog.json",
+    "demo": "node src/cli/ingest.js --input=test/fixtures/epub --output=output/demo --classifier=metadata --catalog=test/fixtures/epub/catalog.json",
     "ingest": "node src/cli/run-all.js",
     "ingest:preflight": "node src/cli/preflight.js",
     "master": "node src/cli/run-all.js",
@@ -16,8 +16,9 @@
     "models:check": "node src/cli/check-models.js",
     "demo:corpus": "node src/cli/build-corpus.js --demo",
     "corpus:build": "node src/cli/build-corpus.js",
-    "example:books": "node src/cli/build-corpus.js --input=examples/semantic-books --output=output/semantic-books --max-books=2",
-    "example:relations": "node src/cli/show-relations.js --from=output/semantic-books"
+    "example:books": "node src/cli/build-corpus.js --input=examples/books --output=output/semantic-books --max-books=2",
+    "example:relations": "node src/cli/show-relations.js --from=output/semantic-books",
+    "eval:embeddings": "node src/cli/evaluate-embeddings.js"
   },
   "engines": {
     "node": ">=22.13.0 || >=24"

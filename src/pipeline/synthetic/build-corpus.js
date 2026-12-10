@@ -2,11 +2,12 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { stableHash, readJsonIfExists, writeJsonAtomic, ensureDirectory, config } = require('../../lib/corpus-pipeline');
-const { countTokens, tokenCount } = require('../../lib/token-counter');
+const { stableHash, readJsonIfExists, writeJsonAtomic, config } = require('../../lib/corpus-pipeline');
+const { tokenCount } = require('../../lib/token-counter');
 const { ProgressTracker } = require('../../lib/progress');
 const { splitSource, sha256 } = require('../../lib/source-units');
 const { validateVector, embeddingIdentity } = require('../../lib/model-client');
+const { buildKnowledgeExport, packKnowledge, publishKnowledgeGeneration } = require('../../lib/synthetic-export');
 
 const synthesisVersion = 2;
 const synthesisInstruction = [
@@ -143,33 +144,6 @@ function relatedUnits(units, maximum = 3, minimum = 0.6) {
         .filter(other => neighbors.get(other.id).some(item => item.id === unit.id)) }));
 }
 
-function renderCards(books, units) {
-    const lines = value => String(value).replace(/[\r\n]/g, ' ');
-    return books.flatMap(book => [
-        `## Book: ${lines(book.title)}\n\nBOOK_ID: ${book.id}\nAUTHOR: ${lines(book.author)}\n\n${book.synthesis.summary}\n\nKey concepts: ${book.synthesis.keyConcepts.join('; ')}\n\nCaveats: ${book.synthesis.caveats}\n`,
-        ...units.filter(unit => unit.bookId === book.id).map(unit => (
-            `### ${lines(unit.title)}\n\nUNIT_ID: ${unit.id}\nBOOK_ID: ${book.id}\nSOURCE_SHA256: ${unit.textSha256}\n` +
-            `SOURCE_OFFSETS_UTF16: ${unit.start}:${unit.end}\nRELATED_UNITS: ${(unit.related || []).map(item => item.id).join(', ')}\n\n` +
-            `${unit.synthesis.summary}\n\nKey concepts: ${unit.synthesis.keyConcepts.join('; ')}\n\nCaveats: ${unit.synthesis.caveats}\n`
-        ))
-    ]);
-}
-
-function packKnowledge(cards, limits) {
-    const files = [];
-    const heading = '# FilosofGPT / PolyhistorGPT — source guide\n\nGenerated syntheses accompany original source slices. UNIT_ID identifies the exact source text in index.json.\n\n';
-    let current = heading;
-    const fits = text => Buffer.byteLength(text) <= limits.maxBytes && countTokens(text).tokens <= limits.maxTokens;
-    for (const card of cards) {
-        const piece = `${card}\n`;
-        if (!fits(heading + piece)) throw new Error('A single Knowledge card exceeds the configured file limit.');
-        if (!fits(current + piece)) { files.push(current); current = heading; }
-        current += piece;
-    }
-    if (current !== heading) files.push(current);
-    return files;
-}
-
 async function buildCorpus({ books, excluded = [], root, client, unitTokens = 1200, limits = {} }) {
     limits = {
         maxFiles: config.synthetic.knowledge.fileAllocation[books[0].corpus],
@@ -210,59 +184,48 @@ async function buildCorpus({ books, excluded = [], root, client, unitTokens = 12
     finally { embeddingProgress.dispose(); }
 
     // Capacity is measured after all syntheses; it never overwrites the legacy selection.
+    const selectionProgress = new ProgressTracker({ scope: 'relations-and-selection', total: 1 });
+    selectionProgress.start('selection', 1, `${allUnits.length} source chapters; reciprocal cosine threshold 0.6`);
     const capacityExcluded = new Set();
     let selected;
     let overlapExcluded;
     let units;
     let files;
-    while (true) {
-        selected = [];
-        overlapExcluded = [];
-        for (const book of books.filter(item => !capacityExcluded.has(item.id))) {
-            if (selected.some(other => book.conflicts.includes(other.id) || other.conflicts.includes(book.id))) {
-                if (book.mustInclude) throw new Error('Conflicting mandatory whole/part selections.');
-                overlapExcluded.push({ id: book.id, reason: 'whole_part_overlap' });
-            } else selected.push(book);
+    try {
+        while (true) {
+            selected = [];
+            overlapExcluded = [];
+            for (const book of books.filter(item => !capacityExcluded.has(item.id))) {
+                if (selected.some(other => book.conflicts.includes(other.id) || other.conflicts.includes(book.id))) {
+                    if (book.mustInclude) throw new Error('Conflicting mandatory whole/part selections.');
+                    overlapExcluded.push({ id: book.id, reason: 'whole_part_overlap' });
+                } else selected.push(book);
+            }
+            if (!selected.length) break;
+            units = relatedUnits(allUnits.filter(unit => selected.some(book => book.id === unit.bookId)));
+            files = buildKnowledgeExport(selected, units, limits);
+            if (files.length <= limits.maxFiles) break;
+            const removed = selected.at(-1);
+            if (removed.mustInclude) throw new Error('Mandatory books exceed Knowledge capacity.');
+            capacityExcluded.add(removed.id);
+            // Reconsider contained alternatives when an oversized whole leaves selection.
         }
-        if (!selected.length) break;
-        units = relatedUnits(allUnits.filter(unit => selected.some(book => book.id === unit.bookId)));
-        files = packKnowledge(renderCards(selected, units), limits);
-        if (files.length <= limits.maxFiles) break;
-        const removed = selected.at(-1);
-        if (removed.mustInclude) throw new Error('Mandatory books exceed Knowledge capacity.');
-        capacityExcluded.add(removed.id);
-        // Reconsider contained alternatives when an oversized whole leaves selection.
-    }
-    const rejections = [...excluded, ...overlapExcluded,
-        ...[...capacityExcluded].map(id => ({ id, reason: 'knowledge_capacity' }))];
-    if (!selected.length) throw new Error('No complete book fits Knowledge capacity.');
-    const index = {
-        version: 1, mode: client.identity.llm.mode || 'model', corpus: books[0].corpus,
-        synthesisProfile: client.identity.llm,
-        embeddingIdentity: embeddingIdentity(client), embeddingProfile: client.identity.embedding,
-        books: selected.map(({ text, conflicts, ...book }) => book), units,
-        selection: { synthesized: stats, selectedBookIds: selected.map(book => book.id), excluded: rejections }
-    };
-    const generation = stableHash({ index, limits, files: files.map(sha256) });
-    const destination = path.join(root, 'generations', generation);
-    ensureDirectory(path.join(destination, 'knowledge'));
-    writeJsonAtomic(path.join(destination, 'index.json'), index);
-    const auditFiles = files.map((text, i) => {
-        const name = `${String(i + 1).padStart(2, '0')}_${books[0].corpus}.md`;
-        fs.writeFileSync(path.join(destination, 'knowledge', name), text);
-        // Read the written bytes back; configuration alone does not establish compliance.
-        const actual = fs.readFileSync(path.join(destination, 'knowledge', name), 'utf8');
-        const tokens = countTokens(actual);
-        const bytes = Buffer.byteLength(actual);
-        if (bytes > limits.maxBytes || tokens.tokens > limits.maxTokens) throw new Error('Written Knowledge file failed audit.');
-        return { name, bytes, ...tokens, sha256: sha256(actual) };
-    });
-    const audit = { ok: true, limits, files: auditFiles, selectedBookIds: index.selection.selectedBookIds,
-        totalBytes: auditFiles.reduce((sum, item) => sum + item.bytes, 0),
-        totalTokens: auditFiles.reduce((sum, item) => sum + item.tokens, 0) };
-    writeJsonAtomic(path.join(destination, 'audit.json'), audit);
-    writeJsonAtomic(path.join(root, 'current.json'), { version: 1, generation, indexHash: stableHash(index) });
-    return { index, audit, destination };
+        const rejections = [...excluded, ...overlapExcluded,
+            ...[...capacityExcluded].map(id => ({ id, reason: 'knowledge_capacity' }))];
+        if (!selected.length) throw new Error('No complete book fits Knowledge capacity.');
+        selectionProgress.complete('selection', `${selected.length} books; ${units.length} chapters; ${files.length} final Knowledge files`);
+        const index = {
+            version: 1, mode: client.identity.llm.mode || 'model', corpus: books[0].corpus,
+            synthesisProfile: client.identity.llm,
+            embeddingIdentity: embeddingIdentity(client), embeddingProfile: client.identity.embedding,
+            books: selected.map(({ text, conflicts, ...book }) => book), units,
+            selection: { synthesized: stats, selectedBookIds: selected.map(book => book.id), excluded: rejections }
+        };
+        return publishKnowledgeGeneration(root, index, files, limits);
+    } catch (error) {
+        if (selectionProgress.active.size) selectionProgress.fail('selection', error);
+        throw error;
+    } finally { selectionProgress.dispose(); }
 }
 
 module.exports = { buildCorpus, loadBooks, validateSynthesis, relatedUnits, packKnowledge, cosine };
