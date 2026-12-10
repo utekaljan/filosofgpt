@@ -33,7 +33,7 @@ no Python, Codex login, cloud account, or vector database. You do need running
 generative and embedding models with OpenAI-compatible APIs.
 
 ```bash
-git clone --branch codex/synthetic-corpus --single-branch https://github.com/utekaljan/filosofgpt.git
+git clone https://github.com/utekaljan/filosofgpt.git
 cd filosofgpt
 npm ci
 cp -n .env.example .env
