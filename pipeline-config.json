@@ -35,5 +35,10 @@
     "preferredFileSizeBytes": 11534336,
     "maxTokensPerFile": 1800000,
     "tokenEncodings": ["o200k_base", "cl100k_base"]
+  },
+  "synthetic": {
+    "knowledge": {
+      "fileAllocation": { "FilosofGPT": 13, "PolyhistorGPT": 10 }
+    }
   }
 }

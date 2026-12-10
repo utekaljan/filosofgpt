@@ -1,0 +1,31 @@
+# Changes
+
+## 1.1.0 — 2026-12-10
+
+The book-to-Knowledge workflow now has an optional, inspectable local-model path.
+
+- Independently configurable OpenAI-compatible chat and embedding endpoints,
+  optional per-endpoint authentication, explicit model revisions, and health checks.
+- Exact source slices with stable IDs, offsets, coverage checks, chapter/unit
+  syntheses, hierarchical book summaries, and normalized book/unit embeddings.
+- Resumable per-result caches; endpoint/model changes invalidate the appropriate
+  stage. Failed builds leave the previous retrieval generation available.
+- Reciprocal cosine relationships, measured Knowledge capacity selection, and a
+  local JSON index using the same final book selection as the exported guides.
+- Question answering retrieves original text, supplies source IDs, guards the
+  input budget, and refuses citations outside the retrieved source set.
+- An offline RAG plumbing demo using the existing invented EPUB and an explicitly
+  labeled deterministic model substitute. HTTP integration tests use a local stub.
+
+Compatible transitive dependency updates also resolve the inherited high-severity
+`ws` advisory and XML-parser advisories without changing the pinned converters.
+
+The canonical corpus workflow, original synthetic EPUB digest, conversion stack,
+legacy selection, and package limits are preserved. No private books, source
+inventories, instructions, service deployments, or generated corpora are included.
+
+## 1.0.0
+
+Initial public release: recursive inventory, conservative deduplication,
+structured LLM classification, corpus-wide curation, pinned EPUB/PDF conversion,
+resumable checkpoints, size-aware packaging, token audits, and a synthetic demo.

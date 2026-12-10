@@ -24,8 +24,8 @@ corpus from which the architecture originated.
   synthetic PDF/EPUB documents.
 
 `input/`, `output/`, local `.env` files, every PDF, and every EPUB except the
-exact synthetic fixture path remain ignored; the deliberately empty
-`.env.example` path is allowed if a safe template is ever needed. Tests and
+exact synthetic fixture path remain ignored; the safe
+`.env.example` template contains only localhost examples and placeholder model IDs. Tests and
 private-corpus verification must use temporary directories and remove them when
 finished. The standalone conversion adapter can keep source books and converted
 results elsewhere with
@@ -78,3 +78,21 @@ When converter behavior changes, additionally run a clean
 `npm run setup:converters -- --clean` and Docling `pip check` using the
 platform-specific Python path documented in the root README. Run `git status`
 only inside an initialized Git checkout.
+
+
+## Optional local model branch
+
+`rag:build`, `synthetic`, `models:check`, and `ask` load ignored `.env`
+configuration. Chat and embedding endpoints are chosen explicitly; no remote
+provider is a default fallback. The configured services receive source slices,
+source-derived summaries, or questions. A LAN URL does not itself establish a
+server's retention policy. The pipeline does not persist API keys, and model
+errors omit response bodies because they can echo inputs or credentials.
+
+The local index, original text slices, summaries, vectors, relationships, model
+identities, and caches remain under ignored `output/`. Do not publish them with
+real input. The public demo uses only the existing invented EPUB and a clearly
+labeled deterministic adapter. Its cached artifacts are also generated and
+ignored. The new source code and prompts were written as generic public
+interfaces; no private deployment, conversation transcript, or corpus record is
+needed to reproduce the sample.

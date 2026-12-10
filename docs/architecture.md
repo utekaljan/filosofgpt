@@ -69,3 +69,27 @@ private corpus, or Git history is bundled or written by the project. The public
 classification/curation prompts and schemas are source code. Converter
 dependencies are installed from pinned public declarations; their upstream
 source trees are not vendored.
+
+
+## Optional synthetic retrieval branch
+
+After conversion, `src/cli/synthetic.js` can consume either the canonical
+conversion frontier or a standalone converted catalog. It does not replace
+classification, relative curation, or the legacy merge. The smaller
+`rag:build` shortcut uses the existing standalone conversion adapter directly.
+
+`src/lib/source-units.js` slices converted text without loss and records source
+hashes and UTF-16 offsets. `src/lib/model-client.js` owns both OpenAI-compatible
+model contracts and identity. `src/pipeline/synthetic/build-corpus.js` validates
+and caches unit/book syntheses, reduces book inputs hierarchically, embeds only
+after synthesis, constructs reciprocal relationships, and measures final
+Knowledge capacity. `src/retrieval/local-rag.js` retrieves original text and
+builds the evidence prompt. The CLI is the only user interface required.
+
+A successful generation contains a JSON source/vector index, Markdown retrieval
+cards, and a byte/token audit. The active pointer is switched atomically after
+the artifacts pass; completed model responses remain independently reusable.
+Knowledge and retrieval use the same final book set. Filesystem JSON and exact
+cosine search keep this public sample easy to inspect. Firebase deployment,
+private source-quality repair orchestration, MCP hosting, and an external vector
+database are outside this version. See [the detailed guide](local-rag.md).

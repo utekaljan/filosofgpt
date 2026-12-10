@@ -80,3 +80,18 @@ the syntax checks, `npm test`, `npm run demo`, npm audit, Docling `pip check`,
 dependency-pin checks, whitespace checks, and the privacy scan in
 `docs/privacy.md`. Do not run the full private corpus merely to verify a code
 change.
+
+
+## Local model branch
+
+Keep the original `npm run demo` offline EPUB contract and digest. The separate
+`demo:rag` path may use only the existing synthetic fixture and a clearly labeled
+nonsemantic adapter. Never present hashed demo vectors as real model embeddings
+or use them to claim retrieval quality. Both model endpoints must be explicitly
+configured for real calls; do not copy private endpoint settings or model caches.
+
+Keep synthesis/embedding identities and checkpoints separate, preserve exact
+converted text slices, and publish the local active-generation pointer only
+after capacity and file audits. Knowledge and retrieval must use one final book
+selection. Validate the real HTTP contract with a localhost stub, including
+rebuild identity, failed-build recovery and evidence/citation boundaries.

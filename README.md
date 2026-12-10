@@ -1,21 +1,74 @@
 # FilosofGPT
 
-**FilosofGPT** is a **Node.js** and **JavaScript** script that processes my
-collection of **EPUB** and **PDF** books. It classifies them by relevance through
-repeated **LLM** calls, selects a subset of approximately **150 books**, and
-converts them to **Markdown**. It annotates individual books, chapters, and
-pages, then combines everything into approximately 20 large Markdown files.
-These files serve as sources for my **FilosofGPT** and **PolyhistorGPT** custom
-GPTs, which I use to discuss books I have recently read.
+**FilosofGPT** turns long-form books into curated knowledge sources for the
+FilosofGPT and PolyhistorGPT custom GPTs. It began as a way to discuss an EPUB/PDF
+reading collection: repeated LLM calls classify relevance, corpus-wide curation
+selects a useful subset, and a resumable pipeline converts and packages the text.
+The original project used roughly 150 selected books and about 20 large Markdown
+sources; those figures describe that workflow, not fixed limits in this code.
 
-This repository is a public, sanitized implementation of that workflow. It does
-not include the private book collection, private Custom GPT instructions,
-generated corpora, or local model caches. The classification and curation
-prompts required by this pipeline are intentionally included as source code.
-The approximate corpus and output counts above describe the personal project
-rather than hard-coded limits: this public implementation also accepts Markdown
-sources and derives every result from the files currently placed in the ignored
-`input/` directory.
+The public repository demonstrates both that corpus engineering workflow and its
+newer synthetic retrieval path: source units, book and chapter summaries, local
+model embeddings, relationships, and question answering from original text.
+It includes a wholly invented EPUB, public prompts, and tests. Private books,
+Custom GPT instructions, generated corpora, deployment settings, and model caches
+are excluded.
+
+```mermaid
+flowchart LR
+    A[EPUB / PDF / Markdown] --> B[Inventory and curation]
+    B --> C[Conversion frontier]
+    C --> D[Converted source text]
+    D --> E[Legacy Knowledge packages]
+    D --> F[Exact source units]
+    F --> G[Unit and book syntheses]
+    G --> H[Local model embeddings]
+    H --> I[Measured Knowledge guides and local index]
+    Q[Question] --> R[Cosine retrieval]
+    I --> R
+    F --> R
+    R --> S[Answer with original excerpts and source IDs]
+```
+
+The local model path also accepts a small collection directly, bypassing
+classification and curation. Both paths keep input immutable and generated data
+under ignored `output/`. This is a runnable architecture sample with explicit
+limits, rather than a hosted product or a claim of evaluated answer quality.
+
+## New: local model synthesis and RAG
+
+Chat and embedding models have separate OpenAI-compatible base URLs, model names,
+optional keys, and revisions. They can run on localhost or another machine on your
+LAN. No cloud account or vector database is required for this path.
+
+```bash
+npm ci
+npm run demo:rag
+npm run ask -- --demo "What does the synthetic fixture demonstrate?"
+```
+
+The offline demo uses real EPUB conversion plus an explicitly labeled deterministic
+model substitute. It verifies the flow without a model server; it does not
+simulate semantic quality. To use real models and your own sources:
+
+```bash
+cp .env.example .env
+# Set both endpoint URLs, model IDs, dimensions, and revisions in .env.
+npm run models:check
+# Put .md/.epub/.pdf files directly in input/; PDFs need setup:converters below.
+npm run rag:build
+npm run ask -- "What do these sources argue?"
+```
+
+`rag:build` converts the input folder and starts with a one-book synthesis pilot.
+Use `--max-books=5` or `--all` to expand it. Original sources remain untouched.
+Summaries support retrieval; the answer model receives original text slices and
+source IDs. Matching reruns reuse checkpoints, and a failed build keeps the last
+successful local index. No upload is performed.
+
+See the [local model guide](docs/local-rag.md) for all settings, canonical pipeline
+integration, outputs, recovery, privacy boundaries, and quality limitations.
+[Changes in 1.1](CHANGELOG.md) distinguish this update from the initial release.
 
 ## Try a synthetic EPUB fixture
 

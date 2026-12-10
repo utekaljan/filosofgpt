@@ -40,3 +40,10 @@ converter version/stack ID, source path/size/mtime, and output byte size match
 the atomic conversion report. The selected primary source is attempted once per
 run; a failure may be retried on a later run, but no alternate edition or format
 is substituted.
+
+
+The optional public local-model branch adds `pipeline/synthetic/` for synthesis,
+embedding and audited export, `retrieval/` for source-grounded local RAG, and
+CLI entries `build-rag.js`, `synthetic.js`, `ask.js`, and `check-models.js`.
+Shared endpoint and source-slicing logic stays in `lib/`. See
+[docs/local-rag.md](../docs/local-rag.md).

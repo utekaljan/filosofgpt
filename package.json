@@ -1,17 +1,22 @@
 {
   "name": "filosofgpt-polyhistorgpt-corpus-pipeline",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "license": "MIT",
   "author": "Jan Utěkal",
-  "description": "Public corpus pipeline behind the FilosofGPT and PolyhistorGPT custom GPT knowledge sources",
+  "description": "Book corpus curation, inspectable synthesis and local-model RAG for FilosofGPT and PolyhistorGPT",
   "scripts": {
     "demo": "node src/cli/ingest.js --input=examples/synthetic --output=output/demo --classifier=metadata --catalog=examples/synthetic-catalog.json",
     "ingest": "node src/cli/run-all.js",
     "ingest:preflight": "node src/cli/preflight.js",
     "master": "node src/cli/run-all.js",
     "setup:converters": "node src/cli/setup-converters.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "demo:rag": "node src/cli/build-rag.js --demo",
+    "rag:build": "node src/cli/build-rag.js",
+    "synthetic": "node src/cli/synthetic.js",
+    "models:check": "node src/cli/check-models.js",
+    "ask": "node src/cli/ask.js"
   },
   "engines": {
     "node": ">=22.13.0 || >=24"
