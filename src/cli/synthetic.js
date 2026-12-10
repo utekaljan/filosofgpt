@@ -30,6 +30,8 @@ async function main() {
     console.log(`Activated local corpus generation: ${result.index.books.length} books, ${result.index.units.length} source chapters/units, ${result.audit.files.length} audited Knowledge files.`);
     console.log(`Tagged cards: ${result.audit.bookCardCount} BOOK_CARD, ${result.audit.chapterCardCount} CHAPTER_CARD.`);
     console.log(`Knowledge Markdown: ${path.relative(projectRoot, path.join(result.destination, 'knowledge'))}`);
+    console.log('Final Markdown files for GPT:');
+    for (const file of result.audit.files) console.log(`  ${path.join(result.destination, 'knowledge', file.name)}`);
     console.log(`Artifacts: ${path.relative(projectRoot, result.destination)}`);
 }
 

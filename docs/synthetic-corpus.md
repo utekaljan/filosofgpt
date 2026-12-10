@@ -181,7 +181,12 @@ service. Downstream integration must supply access to original text separately.
 
 Healthy existing generations are reused without rewriting their Knowledge files.
 New files are written atomically, and `current.json` changes only after the final
-audit succeeds. The console prints the final Knowledge directory.
+audit succeeds. The console prints the final Knowledge directory and lists a
+full path for every finished `.md` file under `Final Markdown files for GPT:`. Use those Markdown
+files together as your GPT knowledge sources. For the two-book example, the only
+file is `01_FilosofGPT.md`. The listed paths identify the successful active
+generation; older retained generations are not additional upload files.
+`example:relations` only displays links and is not required to create the export.
 
 Capacity selection runs after synthesis. It measures actual cards with both
 `o200k_base` and `cl100k_base`, taking the higher result for each file's limit,

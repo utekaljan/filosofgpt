@@ -79,7 +79,23 @@ each phase and reports a heartbeat while waiting for a model.
 
 The final `knowledge-export` phase writes `BOOK_CARD` and `CHAPTER_CARD`
 sections containing source metadata, syntheses, key concepts, and
-`RELATED_CHAPTER_IDS`. The console prints the final Knowledge directory.
+`RELATED_CHAPTER_IDS`.
+
+### Find the final files for GPT
+
+After `example:books` finishes successfully, look at the end of the terminal
+output for **`Final Markdown files for GPT:`**. Each following line is a full
+path to a finished `.md` file. Those are the files to use as your GPT's knowledge
+sources. The two-book example produces **`01_FilosofGPT.md`**; a larger corpus
+can produce several files, which belong together.
+
+The export is already complete at this point, including relationships computed
+after embedding. `example:relations` only displays those relationships.
+
+Use the generation printed by that successful run. Older generation directories
+are retained for recovery; `synthetic/FilosofGPT/current.json` identifies the
+active one. All final Markdown files are inside that generation's `knowledge/`
+folder:
 
 ```text
 output/semantic-books/
@@ -113,9 +129,10 @@ npm run corpus:build -- --max-books=5 # explicit larger pilot
 npm run corpus:build -- --all         # synthesize every usable converted book
 ```
 
-Results use `output/local/`. Matching reruns reuse conversion, synthesis, and
-embedding checkpoints. A failed build keeps the last successful generation.
-Source files stay unchanged. These commands create local artifacts.
+Results use `output/local/`. The command prints each final `.md` path under
+`Final Markdown files for GPT:`, just as the example does. Matching reruns reuse
+conversion, synthesis, and embedding checkpoints. A failed build keeps the last
+successful generation. Source files stay unchanged. These commands create local artifacts.
 
 For recursive inventory, deduplication, Codex-based classification, library-wide
 curation, and legacy upload packages, use the separate
